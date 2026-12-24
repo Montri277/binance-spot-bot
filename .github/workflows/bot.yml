@@ -1,7 +1,7 @@
 name: Binance Spot Bot
 
 on:
-  workflow_dispatch:
+
 
 jobs:
   run-bot:

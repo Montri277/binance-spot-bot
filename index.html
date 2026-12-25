@@ -1,43 +1,87 @@
-name: Binance Spot Bot
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binance Spot Bot Dashboard</title>
+<style>
+body{background:#101827;color:white;font-family:Arial;padding:18px;margin:0}
+.card{background:#1d2a3d;padding:18px;border-radius:14px;margin-bottom:14px}
+h2{color:#f0b90b}
+.big{font-size:30px;font-weight:bold;color:#20d68a}
+.row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #34445a}
+.small{color:#aab7c8;font-size:13px}
+</style>
+</head>
+<body>
 
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '*/5 * * * *'
+<h2>BINANCE SPOT BOT</h2>
+<p class="small">PAPER TRADING DASHBOARD</p>
 
-permissions:
-  contents: write
+<div class="card">
+<p class="small">เงินสดคงเหลือ</p>
+<div class="big" id="cash">กำลังโหลด...</div>
+</div>
 
-concurrency:
-  group: binance-paper-bot
-  cancel-in-progress: false
+<div class="card">
+<h3>กำไร / ขาดทุน</h3>
+<div class="big" id="profit">0.00 USDT</div>
+<p class="small" id="status">กำลังเชื่อมข้อมูล...</p>
+</div>
 
-jobs:
-  run-bot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+<div class="card">
+<h3>เหรียญที่ถือ</h3>
+<div id="positions">กำลังโหลด...</div>
+</div>
 
-    steps:
-      - name: Download code
-        uses: actions/checkout@v5
+<div class="card">
+<h3>ประวัติซื้อขาย</h3>
+<div id="trades">ยังไม่มีรายการ</div>
+</div>
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
+<div class="card">
+<h3>สถานะระบบ</h3>
+<p id="system">กำลังตรวจสอบ...</p>
+<p class="small" id="updated"></p>
+</div>
 
-      - name: Install packages
-        run: pip install -r requirements.txt
+<script>
+async function loadData(){
+ try{
+  const response=await fetch('./trades.json?t='+Date.now());
+  if(!response.ok) throw new Error('โหลดไฟล์ไม่ได้');
+  const data=await response.json();
 
-      - name: Run bot
-        run: python bot.py
+  const cash=Number(data.cash)||0;
+  document.getElementById('cash').textContent=cash.toFixed(2)+' USDT';
 
-      - name: Save trading data
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add trades.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Update paper trading data"
-            git push origin HEAD:${GITHUB_REF_NAME}
-          fi
+  const positions=data.positions||{};
+  const positionKeys=Object.keys(positions);
+
+  document.getElementById('positions').innerHTML=
+   positionKeys.length
+   ? positionKeys.map(k=>'<div class="row"><b>'+k+'</b><span>'+JSON.stringify(positions[k])+'</span></div>').join('')
+   : 'ยังไม่มีเหรียญที่ถือ';
+
+  const trades=data.trades||[];
+  document.getElementById('trades').innerHTML=
+   trades.length
+   ? trades.slice().reverse().map(t=>'<div class="row"><span>'+String(t.side||t.action||'TRADE')+' '+String(t.symbol||'')+'</span><span>'+String(t.price||'')+'</span></div>').join('')
+   : 'ยังไม่มีรายการ';
+
+  document.getElementById('profit').textContent='รอคำนวณ';
+  document.getElementById('status').textContent='เชื่อม trades.json สำเร็จ';
+
+  document.getElementById('system').textContent='● เชื่อมข้อมูลสำเร็จ';
+  document.getElementById('updated').textContent='อัปเดต: '+new Date().toLocaleString('th-TH');
+ }catch(e){
+  document.getElementById('system').textContent='● เชื่อมข้อมูลไม่สำเร็จ';
+  document.getElementById('status').textContent=e.message;
+ }
+}
+loadData();
+setInterval(loadData,60000);
+</script>
+
+</body>
+</html>
